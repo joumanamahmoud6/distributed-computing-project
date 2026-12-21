@@ -1,0 +1,10 @@
+numpy
+pandas
+matplotlib
+networkx
+scikit-learn      # only to validate K-Means (the algorithm itself is manual)
+psutil            # CPU / RAM monitoring
+pytest      # tests
+PySide6>=6.5
+dask>=2024.1,<2026
+distributed>=2024.1,<2026

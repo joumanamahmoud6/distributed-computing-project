@@ -1,0 +1,25 @@
+# GUI Integration Map
+
+This document maps each PySide6 GUI feature to the **existing** project modules, classes, functions, arguments, and return values. No existing computational code or project structure was modified.
+
+## 1. Existing Modules Connected to the GUI
+
+| Area | Existing File | Function / Class | Required / Key Arguments | Returned Value / Emitted Events | GUI Feature |
+|---|---|---|---|---|---|
+| **Experiment Runner** | `execution/runner.py` | `run_experiment` | `algorithm`, `mode`, `size`, `k`, `n_workers`, `chunk_size`, `seed`, `max_iter`, `tol`, `scheduling`, `avg_degree`, `powerlaw`, `n_sources`, `data`, `load_balancing`, `data_source`, `save_data`, `n_clusters`, `n_features`, `skewed`, `baseline_time`, `**cluster_kwargs` (`failure_plan`, `event_callback`, `progress_callback`) | `dict` row with `time`, `speedup`, `efficiency`, `tasks_completed`, `tasks_failed`, `tasks_pending`, `utilization`, `imbalance`, `worker_utilization`, `worker_times`, `worker_tasks`, `worker_load`, `workers_active`, `workers_inactive`, `peak_ram_mb`, `avg_cpu`, `raw` (`monitor_records`, `worker_report`, `recovery`, etc.) | Configure & Run, Live Monitor, Results |
+| **Algorithm / Mode Constants** | `execution/runner.py` | `ALGORITHMS`, `MODES`, `SCHEDULING` | N/A (tuples) | `("kmeans", "graph")`, `("sequential", "multicore", "distributed")`, `("static", "dynamic")` | Configure & Run dropdowns |
+| **Comparison & Verification** | `execution/runner.py` | `add_speedup`, `same_results` | `rows` (list of result dicts); `algorithm`, `a`, `b` | Mutates `rows` with `speedup` & `efficiency`; `bool` | Results table & Speedup/Efficiency chart |
+| **CSV Export** | `execution/runner.py` | `save_rows`, `save_task_records` | `rows`, `filename`; `row`, `filename` | Path to saved CSV in `results/` | Results page **Export CSV** button |
+| **Data Generation / Loading** | `execution/runner.py` & `datasets/generators.py` | `build_kmeans_input`, `build_graph_input`, `DATA_SOURCES`, `DATA_DIR` | `size`, `k`/`avg_degree`, `seed`, `skewed`/`powerlaw`, `n_clusters`, `n_features`, `data_source`, `save_data` | K-Means `(X, centers)` or Graph `(indptr, indices, sources, n_edges)` | Configure & Run dataset controls |
+| **Scheduling** | `scheduling/static_scheduler.py`, `scheduling/dynamic_scheduler.py` | `static_plan`, `run_static`, `run_dynamic` (called via `run_experiment`) | Passed via `scheduling="static" \| "dynamic"` | Scheduled task execution & records | Configure & Run scheduling selector |
+| **Load Balancing** | `load_balancing/balancer.py` | `balanced_plan`, `worker_workloads` (called via `run_experiment`) | Passed via `load_balancing=True \| False` | Balanced chunk assignment & `worker_load`, `load_imbalance` | Configure & Run load balancing checkbox & Results |
+| **Dask / Distributed** | `execution/distributed.py` | `DistributedCluster`, `run_kmeans_distributed`, `run_graph_distributed` (called via `run_experiment`) | `n_workers`, `chunk_size`, `load_balancing`, `failure_plan`, `event_callback`, `progress_callback` | Result dict with `task_records`, `summary`, `recovery` | Distributed mode & Live Monitor |
+| **Fault Tolerance** | `fault_tolerance/recovery.py` | `FailurePlan`, `StopRequested`, `recovery_report` | `FailurePlan(worker=..., after_tasks=...)` | Emits worker failure & task recovery events via `event_callback`; `raw["recovery"]["text"]` | Configure & Run **Fault Tolerance Test** & Live Monitor event log |
+| **Monitoring** | `monitoring/monitoring.py` | `Monitor`, `machine_info` | `event_callback(e)`, `progress_callback(done, total, rnd)` | `elapsed()`, `snapshot()`, CPU/RAM/worker/task counts | Live Monitor |
+| **Charts** | `visualization/charts.py` | `results_to_frame`, `plot_execution_time`, `plot_speedup_efficiency`, `plot_chunk_size`, `plot_worker_timeline` | `df` (DataFrame from `results_to_frame(rows)`), `dataset_size`, `records` | `(fig, ax)` Matplotlib figure | Results page 4 required charts |
+
+## 2. Reported Gaps in Existing Engine
+
+1. **Monte Carlo (Task 3)**: `ALGORITHMS` in `execution/runner.py` only contains `("kmeans", "graph")`. `TASK_MAP.md` and `execution/runner.py` explicitly note that Monte Carlo is not yet implemented. Per project rules, the GUI does **not** invent a Monte Carlo implementation; it connects to the existing algorithms (`kmeans`, `graph`) and notes Monte Carlo as unavailable in the current engine.
+2. **Stop / Cancellation**: `DistributedCluster.request_stop()` / `StopRequested` exists for `distributed` mode, but `run_experiment()` does not expose a `stop` handle for `sequential` or `multicore` modes. The GUI Stop button cancels gracefully when supported and honestly reports when a running `sequential`/`multicore` computation cannot be interrupted mid-flight.
+3. **Chunk Size & Speedup/Efficiency Charts**: Require multiple runs (different `chunk_size` values, or a `sequential` baseline + `multicore`/`distributed` runs). When those runs are not yet in the session history, the chart displays an honest "Data not available" message.
